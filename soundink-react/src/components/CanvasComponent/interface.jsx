@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, createContext, useContext } from 'react';
 import './interface.css'; // Importing the associated CSS file for styles
 import { PlayIcon, StopIcon, UndoIcon, RedoIcon, BrushIcon, EraseIcon, TempoIcon, GridIcon, GearIcon, TrashIcon, quitIcon, downloadIcon, uploadIcon, CleanIcon, muteIcon, bassIcon, guitarIcon, marimbaIcon, pianoIcon, violinIcon, fluteIcon, glassIcon, synthIcon, majorIcon, harmonicMinorIcon, melodicMinorIcon, minorPentatonicIcon, majorPentatonicIcon, instrumentIcons, scaleIcons, customInstrumentNames, customScaleNames, colors, sizes, MAX_DELAY, ERASER_COLOR, options, isPointNearDot, isPointNearLineSegment, useBpm, usePlaybackSpeed, useMediaQuery, uuidv4, stopSoundsForLine, preloadSounds, resumeAudioContext, getSvgPathFromStroke, getStroke, getMapRowToNote, setScale, playSound, GridCanvas, firstColumn, fistColumnScan, dotRadius, canvasDimensions, gridConfigurations, setMasterVolume, getStrokeWidthFromOptions, calculateLocalWidth, PaletteIcon, EditIcon } from './import'; // Importing the necessary functions and constants from the import file
+import { ScaleIcon, RefreshIcon } from './icons';
 import { mapNoteToSampleNumber, scales } from './soundMappings';
 import { Canvg } from 'canvg';
 import pointInPolygon from 'point-in-polygon'; // Import the library
@@ -97,8 +98,9 @@ const CanvasComponent = () => {
   // State to hold instrument assignment for each color
   const [colorInstrumentMap, setColorInstrumentMap] = useState({
     color1: 'piano',
-    color2: 'epiano',
-    color3: 'marimba',
+    color2: 'marimba',
+    color3: 'guitar',
+    color4: 'epiano',
   });
 
   const [idInstrumentMap, setIdInstrumentMap] = useState({});
@@ -106,9 +108,10 @@ const CanvasComponent = () => {
 
   // Add a new state to manage the colors for each slot
   const [colorSlots, setColorSlots] = useState({
-    color1: '#C90347',
+    color1: '#FF0051',
     color2: '#003C85',
-    color3: '#FEC92C',
+    color3: '#770088',
+    color4: '#FFFB00',
     eraser: '#eae6e0'
   });
 
@@ -446,16 +449,18 @@ const CanvasComponent = () => {
         
         const loadedColorInstrumentMap = loadedData.colorInstrumentMap || {
           color1: 'piano',
-          color2: 'epiano',
-          color3: 'marimba',
+          color2: 'marimba',
+          color3: 'guitar',
+          color4: 'epiano',
         };
         setColorInstrumentMap(loadedColorInstrumentMap);
         
         // Load UI/Playback state
         const loadedColorSlots = loadedData.colorSlots || {
-          color1: '#C90347',
+          color1: '#FF0051',
           color2: '#003C85',
-          color3: '#FEC92C',
+          color3: '#770088',
+          color4: '#FFFB00',
           eraser: '#eae6e0'
         };
         setColorSlots(loadedColorSlots);
@@ -508,6 +513,11 @@ const CanvasComponent = () => {
   };
 
   const confirmClearScreen = () => {
+    // Save the drawing first so Undo can bring it back
+    if (lines.length > 0) {
+      setUndoStack(prev => [...prev, { lines, sonificationPoints, idInstrumentMap }]);
+      setRedoStack([]);
+    }
     setLines([]); // Clear all lines
     setSonificationPoints([]); // Clear all sonification points
     setIsClearScreenPopupVisible(false); // Hide the pop-up
@@ -815,6 +825,17 @@ const CanvasComponent = () => {
       window.removeEventListener('orientationchange', fixBarOnRotation);
     };
   }, [lines, gridConfig]);
+
+  // Scale the top bar and sidebar down on smaller screens so every control fits (1 = full size)
+  useLayoutEffect(() => {
+    const updateUiScale = () => {
+      const scale = Math.min(1, window.innerHeight / 1100, window.innerWidth / 1500);
+      document.documentElement.style.setProperty('--ui-scale', Math.max(0.5, scale).toFixed(3));
+    };
+    updateUiScale();
+    window.addEventListener('resize', updateUiScale);
+    return () => window.removeEventListener('resize', updateUiScale);
+  }, []);
 
   // Handles the slider input for changing playback speed
   const handleSliderChange = (e) => {
@@ -1717,11 +1738,19 @@ const CanvasComponent = () => {
   const ClearScreenPopup = ({ onConfirm, onCancel }) => (
     <div className="popup-overlay">
       <div className="popup-content" ref={clearScreenPopupRef}>
-        <h2>Warning</h2>
-        <p>Are you sure you want to clean the screen? The drawing cannot be recovered.</p>
-        <div className="popup-buttons">
-          <button onClick={onConfirm}>Yes</button>
-          <button onClick={onCancel}>No</button>
+        <h2>Clear the drawing?</h2>
+        {/* Big icon + colour buttons so young kids who can't read yet can still tell them apart */}
+        <div className="popup-buttons clear-popup-buttons">
+          <button className="clear-confirm" onClick={onConfirm}>
+            <img src={RefreshIcon} alt="" className="clear-popup-icon" />
+            Clear
+          </button>
+          <button className="clear-cancel" onClick={onCancel}>
+            <svg viewBox="0 0 24 24" className="clear-popup-icon" aria-hidden="true">
+              <path d="M6 6L18 18M18 6L6 18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" fill="none" />
+            </svg>
+            Cancel
+          </button>
         </div>
       </div>
     </div>
@@ -1817,103 +1846,60 @@ const CanvasComponent = () => {
   const currentStroke = getSvgPathFromStroke(getStroke(currentLine, { ...options, size: currentSize }));
   <path d={currentStroke} fill={colorSlots[currentColor]} /> // Update here
 
+  // Edit and Trash only turn ON when tapped; tapping them again keeps them on (young kids often tap twice).
+  // To leave either one, pick an instrument (or the other tool).
+  const selectEditMode = () => {
+    if (isEditMode) return;
+    if (isTrash) setCurrentColor(previousColor); // so leaving Edit Mode later draws with an instrument, not the eraser
+    setIsTrash(false);
+    setIsEraser(false);
+    setSelectedLine(null);
+    setIsEditMode(true);
+  };
+
+  const selectTrash = () => {
+    if (isEditMode) exitEditMode();
+    if (isTrash) return;
+    if (currentColor !== 'eraser') setPreviousColor(currentColor);
+    setCurrentColor('eraser');
+    setIsEraser(false);
+    setIsTrash(true);
+  };
+
+  // Clear (refresh) button: asks for confirmation, then wipes the canvas
+  const handleClearButton = () => {
+    if (isEditMode) exitEditMode();
+    handleClearScreen();
+  };
+
   return (
-    <div className="main-container">
-      <div className={`controls-container ${selectedSlot ? 'menu-active' : ''}`}>
-        <div className="controls-scaler">
-        {/* Play row: same size as the instrument buttons, with a side tab for the settings menu */}
-        <div className={`play-group ${isSettingsMenuOpen ? 'menu-open' : ''}`}>
-          <button
-            ref={playStopButtonRef} // Add a ref here
-            className={`play-stop-button ${isPlaying ? 'stop-mode' : 'play-mode'}`}
-            onClick={() => {
-              if (isPlaying) {
-                playbackStopped.current = true;
-              } else {
-                handlePlay();
-              }
-            }}
-          >
-            <img
-              src={isPlaying ? StopIcon : PlayIcon}
-              alt={isPlaying ? "Stop" : "Play"}
-              className={`icon ${isPlaying ? "iconStop" : "iconPlay"}`}
-            />
-          </button>
-          <div className="gear-tab-wrapper">
-            <div className="instrument-connector" />
-            <button
-              className="instrument-select-button settings-tab-button"
-              onClick={handleSettingsButtonClick}
-              aria-label="Settings"
-            >
-              <img src={GearIcon} alt="Settings" className="iconGear" />
-            </button>
-          </div>
-        </div>
+    <div className={`main-container ${selectedSlot ? 'menu-active' : ''}`}>
+      {/* Top-left corner: Play / Stop */}
+      <div className="play-corner">
+        <button
+          ref={playStopButtonRef}
+          className={`play-stop-button ${isPlaying ? 'stop-mode' : 'play-mode'}`}
+          onClick={() => {
+            if (isPlaying) {
+              playbackStopped.current = true;
+            } else {
+              handlePlay();
+            }
+          }}
+        >
+          <img
+            src={isPlaying ? StopIcon : PlayIcon}
+            alt={isPlaying ? "Stop" : "Play"}
+            className={`icon ${isPlaying ? "iconStop" : "iconPlay"}`}
+          />
+        </button>
+      </div>
 
-        <div className="color-group">
-          {Object.keys(colorInstrumentMap).map((slot, index) => (
-            <div key={index} className={`color-instrument-pair ${selectedSlot === slot ? 'menu-open' : ''}`}>
-              {/* Color button */}
-              <button
-                className={`color-button ${!isEditMode && currentColor === slot ? 'active' : ''}`}
-                // style={{ backgroundColor: colorSlots[slot], position: 'relative' }} // Add relative positioning
-                // style={{ backgroundColor: colorSlots[slot], borderColor: colorSlots[slot] }}
-                style={{ borderColor: colorSlots[slot], border: `12px solid ${colorSlots[slot]}` }}
-                onClick={() => {
-                  exitEditMode() // leave edit
-                  setCurrentColor(slot); // Set the selected slot
-                  setIsEraser(false);    // Deactivate eraser
-                  setIsTrash(false);     // Deactivate trash
-                }}
-              >
-                {/* Instrument icon overlay */}
-                <img
-                  src={instrumentIcons[colorInstrumentMap[slot]]}
-                  alt={colorInstrumentMap[slot]}
-                  className="color-button-instrument-icon"
-                />
-              </button>
-              {/* Gear tab: white connector + gear button share one background */}
-              <div className="gear-tab-wrapper">
-                <div className="instrument-connector" />
-                <button
-                  className="instrument-select-button"
-                  onClick={() => { // added - Renee
-                    if(isEditMode) exitEditMode();
-                    openInstrumentMenu(slot);
-                  }}
-                >
-                  <img src={GearIcon} alt="Settings Button" className="iconGear" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-{/* 
-        <div className="edit-container">
-          <button
-            className={`edit-button ${isEditMode ? 'active' : ''}`}
-            onClick={() => setIsEditMode(!isEditMode)}
-          >
-            <img src={EditIcon} alt="Edit" className="iconEdit" />
-          </button>
-        </div> */}
+      {/* Top bar: title, volume → tempo → grid sliders, scale, undo/redo, save/load, clear */}
+      <div className="top-bar">
+        <span className="app-title">SoundInk</span>
 
-
-        {/* Sliders: brush → volume → metronome → grid */}
-        <div className="vertical-sliders-1">
-          <div className="brush-size-group">
-            <input
-              type="range"
-              min="1"
-              max="50"
-              step="1"
-              value={currentSize}
-              onChange={(e) => setCurrentSize(Number(e.target.value))}
-            />
-          </div>
+        <div className="top-sliders">
           <div className="volume-slider-group">
             <input
               id="volume-slider"
@@ -1922,6 +1908,7 @@ const CanvasComponent = () => {
               max="1"
               step="0.01"
               value={volume}
+              aria-label="Volume"
               onChange={(e) => {
                 const newVolume = parseFloat(e.target.value);
                 setVolume(newVolume);
@@ -1937,6 +1924,7 @@ const CanvasComponent = () => {
               max="400"
               step="5"
               value={bpm}
+              aria-label="Tempo"
               onChange={(e) => {
                 const bpmValue = Number(e.target.value);
                 setBpm(bpmValue);
@@ -1953,96 +1941,17 @@ const CanvasComponent = () => {
               max={gridConfigurations.length - 1}
               step="1"
               value={gridIndex}
+              aria-label="Grid size"
               onChange={handleGridChange}
             />
           </div>
         </div>
 
-        {/* Edit and Trash buttons — below sliders */}
-        <div className="eraser-container">
-          <button
-            className={`edit-button ${isEditMode ? 'active' : ''}`}
-            onClick={() => {
-              setIsEditMode(prev => {
-                const newState = !prev;
+        {/* Scale button: opens the settings menu (scale + dot grid on/off) */}
+        <button className="scale-button" onClick={handleSettingsButtonClick} aria-label="Scale and grid settings">
+          <img src={ScaleIcon} alt="Scale" className="scale-icon" />
+        </button>
 
-                if(newState) {
-                  previousToolStateRef.current = {currentColor, isTrash, isEraser};
-                  setIsTrash(false);
-                  setIsEraser(false);
-                  setSelectedLine(null);
-                } else {
-                  setCurrentColor(previousToolStateRef.current.currentColor);
-                  setIsTrash(previousToolStateRef.current.isTrash);
-                  setIsEraser(previousToolStateRef.current.isEraser);
-
-                  exitEditMode();
-                }
-
-                return newState;
-              });
-            }}
-          >
-            <img src={EditIcon} alt="Edit" className="iconEdit" />
-          </button>
-
-          <button
-            className={`trash-button ${!isEditMode && isTrash ? 'active' : ''}`}
-            onClick={() => {
-              if(isEditMode) exitEditMode();
-              if (isTrash) {
-                setCurrentColor(previousColor);
-                setIsEraser(false);
-              } else {
-                setPreviousColor(currentColor);
-                setCurrentColor('eraser');
-                setIsEraser(false);
-              }
-              setIsTrash(!isTrash);
-            }}
-          >
-            <img src={TrashIcon} alt="Trash" className="iconTrash" />
-          </button>
-        </div>
-
-        {/* Loop & Scale Control */}
-        {/* <div className="loop-scale-group">
-          <button
-            className={`loop-button ${loop ? 'active' : 'inactive'}`}
-            onClick={() => setLoop(!loop)}
-          >
-            <img
-              src={loop ? LoopIcon : NoLoopIcon}
-              alt={loop ? "Loop" : "noLoop"}
-              className={loop ? "iconLoop" : "noLoop"}
-            />
-          </button>
-          <button
-            className="scale-button"
-            onClick={() => setIsScaleMenuOpen(true)} // Open the pop-up
-          >
-            <img
-              src={scaleIcons[currentScale]}
-              alt={`${currentScale} icon`}
-              className="scale-icon"
-            />
-          </button>
-        </div> */}
-        {/* <div className="loop-scale-group">
-          <button
-            className="scale-button"
-            onClick={() => setIsScaleMenuOpen(true)}
-          >
-            <img
-              src={scaleIcons[currentScale]}
-              alt={`${currentScale} icon`}
-              className="scale-icon"
-            />
-          </button>
-        </div> */}
-
-
-        {/* Undo and Redo Buttons */}
         <div className="steps-group">
           <button className="undo" onClick={handleUndo}>
             <img src={UndoIcon} alt="Undo" className="iconDo" />
@@ -2051,24 +1960,6 @@ const CanvasComponent = () => {
             <img src={RedoIcon} alt="Redo" className="iconDo" />
           </button>
         </div>
-
-        {/* Toggle Grid Visibility Button */}
-        {/* <div className="grid-group">
-          <button className="grid-button" onClick={toggleGrid}>
-            <img src={GridIcon} alt="Grid Icon" className="iconGrid" />
-          </button>
-
-          <button
-            className="clean-button"
-            onClick={() => {
-              if (isEditMode) exitEditMode();
-              handleClearScreen();
-            }}
-          >
-            <img src={CleanIcon} alt="Clean Icon" className="iconClean" />
-          </button>
-
-        </div> */}
 
         <div className="load-save-group">
           <button className="save-button" onClick={handleSaveDrawing}>
@@ -2079,6 +1970,10 @@ const CanvasComponent = () => {
           </button>
         </div>
 
+        <button className="clear-button" onClick={handleClearButton} aria-label="Clear canvas">
+          <img src={RefreshIcon} alt="Clear" className="iconClean" />
+        </button>
+
         {/* Hidden file input for loading */}
         <input
           type="file"
@@ -2087,11 +1982,77 @@ const CanvasComponent = () => {
           style={{ display: "none" }} // Hide the input, trigger with a button
           ref={(input) => (loadInputRef = input)} // Assign the input to the ref
         />
+      </div>
 
-        {/* Your other UI elements */}
-        <svg ref={svgRef} /* other attributes */>
-          {/* SVG content */}
-        </svg>
+      {/* Left sidebar: instruments, brush size, trash, edit */}
+      <div className={`controls-container ${selectedSlot ? 'menu-active' : ''}`}>
+        <div className="controls-scaler">
+        <div className="color-group">
+          {Object.keys(colorInstrumentMap).map((slot, index) => (
+            <div key={index} className={`color-instrument-pair ${selectedSlot === slot ? 'menu-open' : ''}`}>
+              {/* Color button */}
+              <button
+                className={`color-button ${!isEditMode && currentColor === slot ? 'active' : ''}`}
+                style={{ border: `6px solid ${colorSlots[slot]}` }} // inline: App.css sets border: none on .color-button
+                onClick={() => {
+                  exitEditMode() // leave edit
+                  setCurrentColor(slot); // Set the selected slot
+                  setIsEraser(false);    // Deactivate eraser
+                  setIsTrash(false);     // Deactivate trash
+                }}
+              >
+                {/* Instrument icon overlay */}
+                <img
+                  src={instrumentIcons[colorInstrumentMap[slot]]}
+                  alt={colorInstrumentMap[slot]}
+                  className="color-button-instrument-icon"
+                />
+              </button>
+              {/* Gear tab in the slot's colour, tucked behind the colour button */}
+              <div className="gear-tab-wrapper" style={{ backgroundColor: colorSlots[slot] }}>
+                <button
+                  className="instrument-select-button"
+                  onClick={() => { // added - Renee
+                    if(isEditMode) exitEditMode();
+                    openInstrumentMenu(slot);
+                  }}
+                >
+                  <img src={GearIcon} alt="Settings Button" className="iconGear" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Brush size: vertical slider */}
+        <div className="brush-size-group">
+          <input
+            type="range"
+            min="1"
+            max="50"
+            step="1"
+            value={currentSize}
+            aria-label="Brush size"
+            onChange={(e) => setCurrentSize(Number(e.target.value))}
+          />
+        </div>
+
+        {/* Trash and Edit buttons */}
+        <div className="eraser-container">
+          <button
+            className={`trash-button ${!isEditMode && isTrash ? 'active' : ''}`}
+            onClick={selectTrash}
+          >
+            <img src={TrashIcon} alt="Trash" className="iconTrash" />
+          </button>
+
+          <button
+            className={`edit-button ${isEditMode ? 'active' : ''}`}
+            onClick={selectEditMode}
+          >
+            <img src={EditIcon} alt="Edit" className="iconEdit" />
+          </button>
+        </div>
         </div>{/* end controls-scaler */}
       </div>
 
@@ -2391,35 +2352,14 @@ const CanvasComponent = () => {
             <div className="phone-drawer-buttons">
               <button
                 className={`edit-button ${isEditMode ? 'active' : ''}`}
-                onClick={() => {
-                  setIsEditMode(prev => {
-                    const next = !prev;
-                    if (next) {
-                      previousToolStateRef.current = { currentColor, isTrash, isEraser };
-                      setIsTrash(false); setIsEraser(false); setSelectedLine(null);
-                    } else {
-                      setCurrentColor(previousToolStateRef.current.currentColor);
-                      setIsTrash(previousToolStateRef.current.isTrash);
-                      setIsEraser(previousToolStateRef.current.isEraser);
-                      exitEditMode();
-                    }
-                    return next;
-                  });
-                  setIsPhoneMenuOpen(false);
-                }}
+                onClick={() => { selectEditMode(); setIsPhoneMenuOpen(false); }}
               >
                 <img src={EditIcon} alt="Edit" className="iconEdit" />
               </button>
 
               <button
                 className={`trash-button ${!isEditMode && isTrash ? 'active' : ''}`}
-                onClick={() => {
-                  if (isEditMode) exitEditMode();
-                  if (isTrash) { setCurrentColor(previousColor); setIsEraser(false); }
-                  else { setPreviousColor(currentColor); setCurrentColor('eraser'); setIsEraser(false); }
-                  setIsTrash(!isTrash);
-                  setIsPhoneMenuOpen(false);
-                }}
+                onClick={() => { selectTrash(); setIsPhoneMenuOpen(false); }}
               >
                 <img src={TrashIcon} alt="Trash" className="iconTrash" />
               </button>
@@ -2434,6 +2374,10 @@ const CanvasComponent = () => {
 
               <button className="load-button" onClick={() => { loadInputRef.click(); setIsPhoneMenuOpen(false); }}>
                 <img src={uploadIcon} alt="Load" className="iconUp" />
+              </button>
+
+              <button className="clear-button" aria-label="Clear canvas" onClick={() => { handleClearButton(); setIsPhoneMenuOpen(false); }}>
+                <img src={RefreshIcon} alt="Clear" className="iconClean" />
               </button>
             </div>
           </div>

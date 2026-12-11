@@ -28,7 +28,9 @@ import melodicMinorIcon from './../../assets/icons/saturn-science-svgrepo-com-3-
 import minorPentatonicIcon from './../../assets/icons/five-stars-quality-symbol-svgrepo-com-dark.svg';
 import majorPentatonicIcon from './../../assets/icons/star-rings-svgrepo-com-dark.svg';
 import GearIcon from '../../../../Icons/Gear.svg';
-import EditIcon from '../../../../Icons/Edit.svg';
+import EditIcon from '../../../../Icons/Move.svg';
+import ScaleIcon from '../../../../Icons/Scale.svg';
+import RefreshIcon from '../../../../Icons/Refresh.svg';
 import PaletteIcon from './../../assets/icons/palette-svgrepo-com-2-dark.svg';
 
 
@@ -103,5 +105,7 @@ export {
     minorPentatonicIcon,
     majorPentatonicIcon,
     PaletteIcon,
-    EditIcon
+    EditIcon,
+    ScaleIcon,
+    RefreshIcon
   };

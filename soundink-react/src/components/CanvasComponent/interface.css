@@ -1686,102 +1686,6 @@ Targets landscape orientation with max 820px viewport height.
 Covers both Safari-UI-visible (~700px) and Safari fullscreen (~810px) on 9.7"/10.2" iPads.
 Doesn't affect portrait mode, iPad Pro 11" (834px), iPad Pro 12.9" (1024px).
 */
-@media (orientation: landscape) and (max-height: 820px) {
-
-  .controls-scaler {
-    gap: 8px;
-    padding: 11px 12px;
-  }
-
-  /* Play button: same size as the colour buttons below */
-  .play-stop-button {
-    width: 61px !important;
-    height: 61px !important;
-  }
-
-  .play-group {
-    margin-top: 0;
-    margin-bottom: 11px;
-  }
-
-  /* Color buttons */
-  .color-button {
-    width: 61px !important;
-    height: 61px !important;
-  }
-
-  .color-group {
-    gap: 14px;
-  }
-
-  /* Smaller gear connector */
-  .instrument-connector {
-    height: 21px;
-  }
-
-  .instrument-select-button {
-    width: 23px !important;
-    height: 23px !important;
-  }
-
-  /* Sliders — shorten each row and tighten group */
-  .brush-size-group,
-  .slider-group,
-  .grid-slider-group,
-  .volume-slider-group {
-    height: 40px;
-  }
-
-  .vertical-sliders-1 {
-    gap: 10px;
-    margin-top: 7px;
-  }
-
-  /* Button rows */
-  .eraser-container,
-  .steps-group,
-  .grid-scale-row,
-  .load-save-group {
-    height: 42px;
-    gap: 7px;
-  }
-
-  .eraser-container {
-    margin-top: 7px;
-  }
-
-  /* All square icon buttons */
-  .eraser-button,
-  .trash-button,
-  .undo,
-  .redo,
-  .grid-button,
-  .edit-button,
-  .save-button,
-  .load-button,
-  .scale-button {
-    width: 38px !important;
-    height: 38px !important;
-  }
-
-  /* Slider thumbs */
-  .brush-size-group input[type="range"]::-webkit-slider-thumb,
-  .slider-group input[type="range"]::-webkit-slider-thumb,
-  .grid-slider-group input[type="range"]::-webkit-slider-thumb,
-  .volume-slider-group input[type="range"]::-webkit-slider-thumb {
-    width: 36px;
-    height: 36px;
-  }
-
-  .brush-size-group input[type="range"]::-moz-range-thumb,
-  .slider-group input[type="range"]::-moz-range-thumb,
-  .grid-slider-group input[type="range"]::-moz-range-thumb,
-  .volume-slider-group input[type="range"]::-moz-range-thumb {
-    width: 36px;
-    height: 36px;
-  }
-}
-
 /*
   Phone UI — two separate layouts:
   • Portrait  (max-width: 500px):               bottom bar + slide-up drawer
@@ -2763,4 +2667,419 @@ dvh adjusts automatically when Safari URL bar shows/hides.
   .settings-toggle {
     height: 44px;
   }
+}
+
+/* ==========================================================================
+   Prototype layout (desktop / tablet)
+   Play in the top-left corner, a top bar across the rest of the top, the
+   instrument sidebar down the left, and the canvas (rounded top-left corner)
+   filling the rest. Sizes are written for a ~1500 x 1100 screen; --ui-scale
+   (set from JS) shrinks the top bar and sidebar on smaller screens.
+   ========================================================================== */
+
+:root {
+  --ui-scale: 1;
+  --top-bar-height: 80px;
+  --sidebar-width: 125px;
+  --track-color: rgba(255, 255, 255, 0.4);
+}
+
+.main-container {
+  display: grid;
+  grid-template-columns: calc(var(--sidebar-width) * var(--ui-scale)) minmax(0, 1fr);
+  grid-template-rows: calc(var(--top-bar-height) * var(--ui-scale)) minmax(0, 1fr);
+  background-color: var(--sideBarColor);
+}
+
+/* Canvas: bottom-right cell */
+.canvas-container {
+  grid-column: 2;
+  grid-row: 2;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  border-top-left-radius: 28px;
+}
+
+/* ── Top-left corner: Play ── */
+.play-corner {
+  grid-column: 1;
+  grid-row: 1;
+  zoom: var(--ui-scale);
+  position: relative;
+  z-index: 3;
+  overflow: visible;
+}
+
+.play-corner .play-stop-button {
+  position: absolute;
+  top: 14px;
+  left: 20px;
+  width: 82px;
+  height: 82px;
+  margin: 0;
+  border: none;
+  border-radius: 24%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.play-corner .play-stop-button img {
+  width: 52%;
+  height: 52%;
+  max-width: none;
+  max-height: none;
+  transform: none;
+  filter: none;
+  animation: none;
+}
+
+/* ── Top bar ── */
+.top-bar {
+  grid-column: 2;
+  grid-row: 1;
+  zoom: var(--ui-scale);
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-width: 0;
+  padding: 0 34px 0 10px;
+  box-sizing: border-box;
+}
+
+.app-title {
+  flex-shrink: 0;
+  font-family: 'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 40px;
+  font-weight: 400;
+  letter-spacing: 2px;
+  color: rgba(255, 255, 255, 0.85);
+  white-space: nowrap;
+}
+
+.top-sliders {
+  display: flex;
+  align-items: center;
+  gap: 40px;
+  flex: 0 1 845px;
+  min-width: 0;
+  margin-left: 20px;
+}
+
+.top-sliders .volume-slider-group,
+.top-sliders .slider-group,
+.top-sliders .grid-slider-group {
+  flex: 1 1 255px;
+  max-width: 255px;
+  min-width: 100px;
+  height: 60px;
+}
+
+/* Spread the button groups evenly between the sliders and the right edge */
+.top-bar > .scale-button,
+.top-bar > .steps-group,
+.top-bar > .load-save-group,
+.top-bar > .clear-button {
+  margin-left: auto;
+}
+
+.top-bar .steps-group,
+.top-bar .load-save-group {
+  width: auto;
+  height: auto;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Square white buttons in the top bar */
+.top-bar button {
+  width: 56px;
+  height: 56px;
+  margin: 0;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 24%;
+  background-color: var(--buttonColor);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.top-bar button img {
+  width: 62%;
+  height: 62%;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+  transform: none;
+  filter: none;
+  animation: none;
+}
+
+/* Undo/redo glyphs are drawn small in their SVGs */
+.top-bar .steps-group img {
+  width: 74%;
+  height: 74%;
+}
+
+/* The treble clef is tall and narrow: let it use the full button height */
+.top-bar .scale-button img {
+  width: 80%;
+  height: 80%;
+}
+
+/* Horizontal sliders: light track, white square thumb with the icon */
+.top-bar input[type="range"] {
+  height: 16px;
+  background: var(--track-color);
+  border-radius: 8px;
+}
+
+.top-bar input[type="range"]::-webkit-slider-thumb {
+  width: 56px;
+  height: 56px;
+  border: none;
+  border-radius: 24%;
+  background-size: 62%;
+  background-position: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+.top-bar input[type="range"]::-moz-range-thumb {
+  width: 56px;
+  height: 56px;
+  border: none;
+  border-radius: 24%;
+  background-size: 62%;
+  background-position: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+/* ── Left sidebar ── */
+.controls-container {
+  grid-column: 1;
+  grid-row: 2;
+  zoom: var(--ui-scale);
+  width: auto;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  overflow: visible; /* the gear tabs reach over the canvas edge */
+}
+
+.controls-scaler {
+  align-items: flex-start;
+  gap: 30px;
+  padding: 48px 0 30px 20px;
+}
+
+.color-group {
+  align-items: flex-start;
+  gap: 30px;
+}
+
+.color-instrument-pair {
+  justify-content: flex-start;
+  width: auto;
+}
+
+/* Colour buttons sit above the canvas so the gear tabs can overlap its edge */
+.color-button {
+  position: relative;
+  z-index: 3;
+  width: 82px !important;
+  height: 82px !important;
+  border-radius: 24% !important;
+}
+
+.color-button-instrument-icon {
+  width: 72%;
+  height: 72%;
+  max-width: none;
+  max-height: none;
+  transform: none;
+}
+
+/* Gear tab: a pill in the slot's colour tucked behind the colour button, with a white gear */
+.gear-tab-wrapper {
+  position: relative;
+  z-index: 2;
+  margin-left: -24px;
+  padding: 0 10px 0 26px;
+  height: 54px;
+  border-radius: 0 26px 26px 0;
+  box-shadow: none;
+}
+
+.instrument-select-button {
+  width: 34px !important;
+  height: 34px !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.instrument-select-button .iconGear {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  transform: none;
+  filter: brightness(0) invert(1);
+  animation: none;
+}
+
+button:hover .instrument-select-button .iconGear,
+.instrument-select-button:hover .iconGear {
+  filter: brightness(0) invert(1) drop-shadow(0 0 2px rgba(255, 255, 255, 0.8));
+}
+
+/* Brush size: vertical slider (a rotated horizontal one), centred under the buttons */
+.controls-container .brush-size-group {
+  position: relative;
+  width: 82px;
+  height: 255px;
+  flex-shrink: 0;
+}
+
+.controls-container .brush-size-group input[type="range"] {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 255px !important;
+  height: 16px;
+  margin: 0;
+  background: var(--track-color);
+  border-radius: 8px;
+  transform: translate(-50%, -50%) rotate(-90deg); /* smallest brush at the bottom */
+}
+
+/* Rotate the thumb back so the brush icon stays upright */
+.controls-container .brush-size-group input[type="range"]::-webkit-slider-thumb {
+  width: 56px;
+  height: 56px;
+  border: none;
+  border-radius: 24%;
+  background-size: 62%;
+  transform: rotate(90deg);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+.controls-container .brush-size-group input[type="range"]::-moz-range-thumb {
+  width: 56px;
+  height: 56px;
+  border: none;
+  border-radius: 24%;
+  background-size: 62%;
+  transform: rotate(90deg);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+/* Trash and Edit: large buttons stacked at the bottom of the sidebar */
+.controls-container .eraser-container {
+  flex-direction: column;
+  width: 82px;
+  height: auto;
+  gap: 30px;
+  margin-top: 0;
+}
+
+.controls-container .eraser-container button {
+  width: 82px;
+  height: 82px;
+  margin: 0;
+  border: none;
+  border-radius: 24%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.controls-container .eraser-container button img {
+  width: 52%;
+  height: 52%;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+  transform: none;
+  filter: none;
+  animation: none;
+}
+
+/* ── Phones keep their own layout (bottom bar / landscape side bar) ── */
+@media (max-width: 500px) {
+  .play-corner,
+  .top-bar {
+    display: none !important;
+  }
+
+  .main-container {
+    display: flex;
+  }
+
+  .canvas-container {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+  }
+}
+
+@media (orientation: landscape) and (min-aspect-ratio: 1.6) and (max-height: 500px) {
+  .play-corner,
+  .top-bar {
+    display: none !important;
+  }
+
+  .main-container {
+    display: flex;
+  }
+
+  .canvas-container {
+    width: calc(100vw - 80px);
+    height: 100vh;
+    border-radius: 0;
+  }
+}
+
+/* ── Clear-drawing popup: big, colour-coded icon buttons ── */
+.clear-popup-buttons {
+  gap: 20px;
+  margin-top: 8px;
+}
+
+.popup-buttons.clear-popup-buttons button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 110px;
+  padding: 14px 20px 12px;
+  border-radius: 18px;
+  color: #ffffff;
+  font-size: 1em;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+
+.popup-buttons.clear-popup-buttons .clear-confirm {
+  background-color: #FF3D8B;
+}
+
+.popup-buttons.clear-popup-buttons .clear-cancel {
+  background-color: #2BB673;
+}
+
+.clear-popup-icon {
+  width: 44px;
+  height: 44px;
+}
+
+/* The refresh icon is drawn in black; make it white on the coloured button */
+img.clear-popup-icon {
+  filter: brightness(0) invert(1);
 }
